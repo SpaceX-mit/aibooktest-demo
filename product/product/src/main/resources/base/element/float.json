@@ -1,0 +1,12 @@
+{
+  "float": [
+    {
+      "name": "page_padding_common",
+      "value": "10"
+    },
+    {
+      "name": "page_text_font_size",
+      "value": "50fp"
+    }
+  ]
+}

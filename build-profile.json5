@@ -1,0 +1,60 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "material": {
+          "certpath": "C:/Users/duancheng/.ohos/config/openharmony/default_aibooktest-demo-dev_zlLYOWG5UoIfdf9OR-5kPrQbBjoQrg2P5uSlG9OpKmE=.cer",
+          "storePassword": "0000001B724841882FED41FC0F57392A324337F73A0F6D7A361F07D238D96A1D3EAB3EE29D8DEF1F0499A8",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B9351DD4C20073F1B25D50AB9EFEB19672EC3CFFACB49AB57724FE54C1891931DBA8E5C010739EE",
+          "profile": "C:/Users/duancheng/.ohos/config/openharmony/default_aibooktest-demo-dev_zlLYOWG5UoIfdf9OR-5kPrQbBjoQrg2P5uSlG9OpKmE=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:/Users/duancheng/.ohos/config/openharmony/default_aibooktest-demo-dev_zlLYOWG5UoIfdf9OR-5kPrQbBjoQrg2P5uSlG9OpKmE=.p12"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersionStage": "release",
+        "compatibleSdkVersion": 12,
+        "compileSdkVersion": 12,
+        "runtimeOS": "OpenHarmony",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug",
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "product",
+      "srcPath": "./product/product",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "common",
+      "srcPath": "./common/common",
+    }
+  ]
+}

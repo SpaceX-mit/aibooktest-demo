@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "more",
+      "value": "More"
+    },
+    {
+      "name": "no_content",
+      "value": "No Content"
+    },
+    {
+      "name": "picture_book_theme",
+      "value": "PICTURE BOOK \nTHEME"
+    },
+    {
+      "name": "theme_cognitive",
+      "value": "Cognitive development"
+    },
+    {
+      "name": "theme_early_learning",
+      "value": "Early learning"
+    },
+    {
+      "name": "theme_emotional",
+      "value": "Emotional growth"
+    },
+    {
+      "name": "theme_social",
+      "value": "Social skills"
+    },
+    {
+      "name": "micro_phone_reason",
+      "value": "111"
+    },
+    {
+      "name": "save",
+      "value": "222"
+    }
+  ]
+}

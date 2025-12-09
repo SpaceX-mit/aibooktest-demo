@@ -1,0 +1,80 @@
+{
+  "color": [
+    {
+      "name": "learn_numbers_bg_color",
+      "value": "#004A3D"
+    },
+    {
+      "name": "picture_books_bg_color",
+      "value": "#18A15F"
+    },
+    {
+      "name": "picture_book_bg_color",
+      "value": "#004A3D"
+    },
+    {
+      "name": "tag_1",
+      "value": "#F1D222"
+    },
+    {
+      "name": "tag_2",
+      "value": "#FF784E"
+    },
+    {
+      "name": "tag_3",
+      "value": "#8CCC52"
+    },
+    {
+      "name": "primary_green",
+      "value": "#18A561"
+    },
+    {
+      "name": "primary_h1_black",
+      "value": "#232F42"
+    },
+    {
+      "name": "prime_white",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "prime_gray",
+      "value": "#F4F5F9"
+    },
+    {
+      "name": "secondary_green",
+      "value": "#8CCC52"
+    },
+    {
+      "name": "primary_text2_gray",
+      "value": "#5E656D"
+    },
+    {
+      "name": "primary_disabled_text",
+      "value": "#D3D5D7"
+    },
+    {
+      "name": "primary_text3_gray",
+      "value": "#9AA8B6"
+    },
+    {
+      "name": "black",
+      "value": "#000000"
+    },
+    {
+      "name": "dialog_mask_color",
+      "value": "#b2000000"
+    },
+    {
+      "name": "primary_danger_red",
+      "value": "#F43148"
+    },
+    {
+      "name": "dialog_mask_color_gray",
+      "value": "#808080"
+    },
+    {
+      "name": "primary_border_gray",
+      "value": "#E5E8EC"
+    }
+  ]
+}

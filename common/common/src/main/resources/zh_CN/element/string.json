@@ -1,0 +1,32 @@
+{
+  "string": [
+    {
+      "name": "more",
+      "value": "更多"
+    },
+    {
+      "name": "no_content",
+      "value": "内容为空"
+    },
+    {
+      "name": "picture_book_theme",
+      "value": "绘本主题"
+    },
+    {
+      "name": "theme_cognitive",
+      "value": "认知发展"
+    },
+    {
+      "name": "theme_early_learning",
+      "value": "早期学习"
+    },
+    {
+      "name": "theme_emotional",
+      "value": "情感成长"
+    },
+    {
+      "name": "theme_social",
+      "value": "社交技能"
+    }
+  ]
+}

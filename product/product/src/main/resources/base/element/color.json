@@ -1,0 +1,11 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#FFFFFF"
+    },{
+      "name": "dialog_mask_color",
+      "value": "#b2000000"
+    }
+  ]
+}
