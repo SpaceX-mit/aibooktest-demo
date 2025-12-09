@@ -28,13 +28,15 @@ export struct MarketThemeBookListView {
   @State dataSource: BookListDataSourceV1 = new BookListDataSourceV1()
   @State showThemeTag: string = ''
   private currentPage: number = 1
-  private pageSize: number = 60
+  private pageSize: number = 120 // 增加到120，加载更多书籍
   private noMoreData: boolean = false
+  @State isLoadingMore: boolean = false // 加载更多状态
   @State showResult: boolean = false
 
   private eventScrollState: emitter.InnerEvent = { eventId: EVENT_ID.LIST_SCROLL_STATE_CHANGE, priority: emitter.EventPriority.IMMEDIATE };
   private isScrolling:boolean = false
   private scrollTimer:number = -1
+  private lastVisibleIndex: number = -1 // 记录最后可见的索引
 
   aboutToAppear(): void {
     if (this.navPathStack.getParamByName(NAV_PATH.MARKET_THEME_BOOK_LIST).length > 0) {
@@ -55,7 +57,24 @@ export struct MarketThemeBookListView {
   }
 
   async loadData(){
-    this.getBookList(this.currentPage)
+    // 初始加载第一页
+    await this.getBookList(this.currentPage)
+    
+    // 优化：初始加载完成后，如果内容较少，自动加载更多
+    setTimeout(() => {
+      if (this.bookList.length < 30 && !this.noMoreData && !this.isLoadingMore) {
+        console.info('MarketThemeBookListView: Initial content is less than 30 books, loading more...')
+        this.getBookList(this.currentPage)
+      }
+    }, 2000) // 2秒后检查是否需要加载更多
+    
+    // 测试：5秒后强制触发一次加载更多，验证功能正常
+    setTimeout(() => {
+      if (!this.noMoreData && !this.isLoadingMore) {
+        console.info('MarketThemeBookListView: Test - Force triggering load more after 5 seconds')
+        this.getBookList(this.currentPage)
+      }
+    }, 5000) // 5秒后强制测试加载
   }
 
   bookDownloadEventCallback = (data: emitter.EventData) => {
@@ -92,8 +111,17 @@ export struct MarketThemeBookListView {
     emitter.off(EVENT_ID.BOOK_DOWNLOAD_PROGRESS_CHANGE, this.bookDownloadProgressEventCallback)
   }
 
-  //获取绘本列表 - 智能图片预加载策略
+  //获取绘本列表 - 智能图片预加载策略，支持加载更多
   async getBookList(page: number) {
+    // 防止重复加载
+    if (this.isLoadingMore) {
+      console.info('MarketThemeBookListView: Already loading, skipping request')
+      return
+    }
+    
+    this.isLoadingMore = true
+    console.info(`MarketThemeBookListView: Loading page ${page}, pageSize: ${this.pageSize}`)
+    
     bookService.requestThemeBookList(this.themeId, page, this.pageSize)
       .then(async (re: HTTP.CustomResponse<MODELS.BookMarketListResponse>) => {
         console.info('MarketThemeBookListView: Starting to fetch book list for page:', page);
@@ -101,6 +129,7 @@ export struct MarketThemeBookListView {
         if (!re.data) {
           console.info('MarketThemeBookListView: No data received')
           this.showResult = true
+          this.isLoadingMore = false // 重置加载状态
           return
         }
         
@@ -108,6 +137,7 @@ export struct MarketThemeBookListView {
           console.info('MarketThemeBookListView: No more books available')
           this.showResult = true
           this.noMoreData = true
+          this.isLoadingMore = false // 重置加载状态
           return
         }
         
@@ -136,6 +166,9 @@ export struct MarketThemeBookListView {
             rows.push(pageList.slice(i, i + booksPerRow))
           }
           
+          // 立即显示结果，让用户看到内容
+          this.showResult = true
+          
           // 逐行添加数据，保持每行3个绘本的布局
           rows.forEach((row, rowIndex) => {
             setTimeout(() => {
@@ -145,19 +178,25 @@ export struct MarketThemeBookListView {
               
               // 分批预加载图片，与数据添加同步进行
               this.preloadBookImages(row)
+              
+              // 最后一行加载完成后重置状态
+              if (rowIndex === rows.length - 1) {
+                this.isLoadingMore = false
+                this.currentPage++
+                console.info('MarketThemeBookListView: Book list fetch completed, current page:', this.currentPage)
+              }
             }, rowIndex * 300) // 每行延迟300ms，确保平滑渲染
           })
-          
-          // 立即显示结果，让用户看到内容
-          this.showResult = true
+        } else {
+          // 没有数据，标记为没有更多数据
+          this.noMoreData = true
+          this.isLoadingMore = false
         }
-        
-        this.currentPage++
-        console.info('MarketThemeBookListView: Book list fetch completed, current page:', this.currentPage)
       })
       .catch((error: Error) => {
         console.error('MarketThemeBookListView: Error fetching book list:', error.message)
         this.showResult = true
+        this.isLoadingMore = false // 错误时也要重置状态
       })
   }
   
@@ -239,17 +278,79 @@ export struct MarketThemeBookListView {
                 }
               })
               // },(item: BookInfoModelV1[]) => item.length+"_"+this.getKeyStr(item))
+              
+              // 添加加载更多指示器
+              if (this.isLoadingMore) {
+                ListItem() {
+                  Row() {
+                    LoadingProgress()
+                      .width(40)
+                      .height(40)
+                      .color('#FF7B2E')
+                    
+                    Text('加载更多中...')
+                      .fontSize(16)
+                      .fontColor('#FF7B2E')
+                      .margin({ left: 10 })
+                  }
+                  .width('100%')
+                  .height(80)
+                  .justifyContent(FlexAlign.Center)
+                  .alignItems(VerticalAlign.Center)
+                }
+              }
+              
+              // 添加加载更多按钮（当没有更多数据时显示）
+              if (this.noMoreData && this.bookList.length > 0) {
+                ListItem() {
+                  Row() {
+                    Text('没有更多内容了')
+                      .fontSize(16)
+                      .fontColor('#999')
+                      .margin({ bottom: 20 })
+                  }
+                  .width('100%')
+                  .height(60)
+                  .justifyContent(FlexAlign.Center)
+                  .alignItems(VerticalAlign.Center)
+                }
+              }
+              
+              // 添加手动加载更多按钮（当可以加载更多时显示）
+              if (!this.noMoreData && !this.isLoadingMore && this.bookList.length > 0) {
+                ListItem() {
+                  Row() {
+                    Button('加载更多')
+                      .width(120)
+                      .height(40)
+                      .backgroundColor('#FF7B2E')
+                      .onClick(() => {
+                        console.info('MarketThemeBookListView: Manual load more clicked')
+                        this.getBookList(this.currentPage)
+                      })
+                  }
+                  .width('100%')
+                  .height(80)
+                  .justifyContent(FlexAlign.Center)
+                  .alignItems(VerticalAlign.Center)
+                }
+              }
             }
             // .flingSpeedLimit(500)
-            .cachedCount(4)
+            .cachedCount(6) // 增加到6，提前加载更多内容
             .width(FULL_SCREEN)
-            .height(FULL_SCREEN)
+            .layoutWeight(1) // 使用layoutWeight替代固定高度，确保正确触发onReachEnd
             .listDirection(Axis.Vertical)
-            .onReachEnd(() => {
-              if (this.noMoreData) {
-                // logger.info('zfy', 'no more data')
-              } else {
+            .onReachEnd(()=>{
+              console.info('MarketThemeBookListView: onReachEnd triggered')
+              if (!this.noMoreData && !this.isLoadingMore) {
+                console.info('MarketThemeBookListView: Loading next page')
                 this.getBookList(this.currentPage)
+              } else {
+                console.info('MarketThemeBookListView: Cannot load more', {
+                  noMoreData: this.noMoreData,
+                  isLoadingMore: this.isLoadingMore
+                })
               }
             })
             .onScrollStart(()=>{
@@ -275,7 +376,31 @@ export struct MarketThemeBookListView {
                     this.bookList = [...this.bookList]
                   }, 800) // 增加到800ms延迟，确保滚动完全停止
                 }
+                
+                // 优化：滚动停止后检查是否需要提前加载更多内容
+                if (!this.noMoreData && !this.isLoadingMore) {
+                  const remainingItems = this.bookList.length % (this.pageSize * 0.8) // 当剩余内容少于80%时提前加载
+                  if (remainingItems < 20) { // 剩余少于20项时提前加载
+                    console.info('MarketThemeBookListView: Pre-loading next page during scroll stop')
+                    this.getBookList(this.currentPage)
+                  }
+                }
               }, 300) // 增加到300ms，减少频繁触发
+            })
+            .onScrollIndex((firstIndex: number, lastIndex: number, centerIndex: number) => {
+              // 优化：基于滚动位置提前加载更多内容
+              const totalItems = this.bookList.length
+              const threshold = Math.floor(totalItems * 0.8) // 当滚动到80%位置时开始加载
+              
+              // 记录最后可见索引
+              this.lastVisibleIndex = lastIndex
+              
+              // 当接近底部时触发加载（剩余少于10项）
+              const remainingItems = totalItems - lastIndex - 1
+              if (remainingItems <= 10 && !this.noMoreData && !this.isLoadingMore && totalItems > 0) {
+                console.info(`MarketThemeBookListView: Scrolled to ${lastIndex}/${totalItems}, ${remainingItems} items remaining, pre-loading next page`)
+                this.getBookList(this.currentPage)
+              }
             })
             // .flingSpeedLimit(500)
             .cachedCount(4)
