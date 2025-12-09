@@ -124,24 +124,32 @@ export struct MarketThemeBookListView {
         console.info('MarketThemeBookListView: Data processing completed, books count:', pageList.length)
         
         if (pageList.length > 0) {
-          // 增加返回的图书数量以测试图片预加载效果
-          const testPageList: BookInfoModelV1[] = []
-          for (let i = 0; i < 5; i++) {
-            testPageList.push(...pageList)
-          }
-          
+          // 优化：按行分批处理数据，每行3个绘本，避免一次性渲染过多组件
           if (this.currentPage === 1) {
             this.bookList = []
           }
           
-          this.bookList.push(...testPageList)
-          this.dataSource.pushDataSet(testPageList)
+          // 按行分组，每行3个绘本
+          const booksPerRow = 3
+          const rows: BookInfoModelV1[][] = []
+          for (let i = 0; i < pageList.length; i += booksPerRow) {
+            rows.push(pageList.slice(i, i + booksPerRow))
+          }
+          
+          // 逐行添加数据，保持每行3个绘本的布局
+          rows.forEach((row, rowIndex) => {
+            setTimeout(() => {
+              this.bookList.push(...row)
+              this.dataSource.pushDataSet(row)
+              console.info(`MarketThemeBookListView: Added row ${rowIndex + 1}, books: ${row.length}`)
+              
+              // 分批预加载图片，与数据添加同步进行
+              this.preloadBookImages(row)
+            }, rowIndex * 300) // 每行延迟300ms，确保平滑渲染
+          })
           
           // 立即显示结果，让用户看到内容
           this.showResult = true
-          
-          // 第二步：后台预加载图片，不阻塞UI
-          this.preloadBookImages(testPageList)
         }
         
         this.currentPage++
@@ -245,7 +253,7 @@ export struct MarketThemeBookListView {
               }
             })
             .onScrollStart(()=>{
-              console.log('zfy BookListScroll start')
+              console.log('MarketThemeBookListView: Scroll started')
               clearTimeout(this.scrollTimer)
               this.isScrolling = true
               emitter.emit(this.eventScrollState, { data: { isScrolling: true } });
@@ -256,18 +264,18 @@ export struct MarketThemeBookListView {
                 if (this.isScrolling) {
                   return
                 }
-                console.log('zfy BookListScroll send isScrolling false')
+                console.log('MarketThemeBookListView: Scroll stopped, triggering image load')
                 emitter.emit(this.eventScrollState, { data: { isScrolling: false } });
                 
-                // 延迟触发图片加载，确保数据已经完全加载
+                // 延迟触发图片加载，确保滚动完全停止
                 if (this.showResult && this.bookList.length > 0) {
                   setTimeout(() => {
                     console.info('MarketThemeBookListView: Triggering image load after scroll stop')
                     // 强制触发子组件重新渲染，开始图片加载
                     this.bookList = [...this.bookList]
-                  }, 600) // 600ms延迟，确保图片预加载完成
+                  }, 800) // 增加到800ms延迟，确保滚动完全停止
                 }
-              },100)
+              }, 300) // 增加到300ms，减少频繁触发
             })
             // .flingSpeedLimit(500)
             .cachedCount(4)

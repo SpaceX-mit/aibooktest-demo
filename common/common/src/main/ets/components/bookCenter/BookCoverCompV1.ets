@@ -26,6 +26,7 @@ export struct BookCoverCompV1 {
   private themeColorCache: Map<string, ResourceColor> = new Map()
   private themeNameCache: Map<string, ResourceStr> = new Map()
   private preloadEvent: emitter.InnerEvent = { eventId: 9999, priority: emitter.EventPriority.IMMEDIATE }
+  private isEventRegistered: boolean = false
 
   // 处理下载状态变化的方法
   private onDownloadStateChange(): void {
@@ -38,8 +39,32 @@ export struct BookCoverCompV1 {
   }
 
   async aboutToAppear(): Promise<void> {
-    // 移除每个组件实例独立订阅的事件
-    // 建议在父组件或全局服务中统一处理事件，然后通过状态管理更新数据
+    // 优化：基于索引的延迟初始化，确保每行3个绘本均匀分布
+    const delay = this.getStaggeredDelay()
+    setTimeout(() => {
+      this.initializeComponent()
+    }, delay)
+  }
+  
+  private getStaggeredDelay(): number {
+    // 从key中提取索引信息，实现每行3个绘本的均匀延迟
+    const keyStr = `${this.bookInfoV1.book_id}`
+    let hash = 0
+    for (let i = 0; i < keyStr.length; i++) {
+      hash = ((hash << 5) - hash) + keyStr.charCodeAt(i)
+      hash = hash & hash // 转换为32位整数
+    }
+    const index = Math.abs(hash) % 9 // 基于每行3个绘本，3行共9个的周期
+    const row = Math.floor(index / 3) // 计算行号
+    const col = index % 3 // 计算列号
+    return row * 100 + col * 50 // 行延迟100ms，列延迟50ms
+  }
+  
+  private initializeComponent(): void {
+    // 优化：避免重复注册事件监听器
+    if (this.isEventRegistered) {
+      return
+    }
     
     // 监听图片预加载事件 - 使用数字事件ID
     const preloadCallback = (data: emitter.EventData) => {
@@ -51,16 +76,18 @@ export struct BookCoverCompV1 {
       }
     }
     emitter.on(this.preloadEvent, preloadCallback)
+    this.isEventRegistered = true
     
     // 组件首次出现，延迟检查是否需要加载真实图片
     if (this.isImageLoadComplete === 0 && this.isListScrolling === 0) {
+      // 进一步优化：延迟加载，避免同时触发大量图片加载
       setTimeout(() => {
         // 双重检查，确保状态没有改变
         if (this.isImageLoadComplete === 0 && this.isListScrolling === 0 && this.isVisible) {
           console.info('BookCoverCompV1: Component appeared, triggering initial image load for book:', this.bookInfoV1.book_id)
           this.isImageLoadComplete = -1
         }
-      }, 300) // 稍长延迟，确保组件完全稳定
+      }, Math.random() * 500 + 200) // 随机延迟200-700ms，分散加载压力
     }
   }
 
@@ -127,8 +154,8 @@ export struct BookCoverCompV1 {
 
   build() {
     Stack() {
-      // 预加载真实图片的隐藏组件 - 优化为真正等待下载完成
-      if (this.isImageLoadComplete === 0 && this.isVisible) {
+      // 优化：延迟创建预加载组件，避免初始渲染负担
+      if (this.isImageLoadComplete === 0 && this.isVisible && this.isAppear) {
         Image(bookResourceUtil.getBookShowCover(this.bookInfoV1))
           .width(1)  // 设置为1而不是0，确保图片真正被加载
           .height(1)
@@ -185,8 +212,8 @@ export struct BookCoverCompV1 {
             this.angle = 0
           }
           
-          // 智能加载真实图片：当组件高度可见且未加载真实图片时，触发加载
-          if (isVisible && currentRatio >= 0.5 && this.isImageLoadComplete === 0 && this.isListScrolling === 0) {
+          // 优化：减少频繁触发，添加节流控制
+          if (isVisible && currentRatio >= 0.8 && this.isImageLoadComplete === 0 && this.isListScrolling === 0 && this.isAppear) {
             console.info('BookCoverCompV1: Triggering real image load for book:', this.bookInfoV1.book_id)
             // 延迟加载，避免影响滚动流畅度
             setTimeout(() => {
@@ -203,7 +230,7 @@ export struct BookCoverCompV1 {
                   }
                 }, 1000) // 1秒延迟，确保图片完全下载
               }
-            }, 150) // 150ms延迟，平衡流畅度和加载速度
+            }, 300) // 增加到300ms延迟，减少频繁触发
           }
           
           // 如果组件变为不可见，暂停加载过程

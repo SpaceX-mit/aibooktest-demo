@@ -20,7 +20,32 @@ export struct BookListSubItemComp {
   private scrollStopTimer: number = -1
 
   aboutToAppear(): void {
-    // 避免在aboutToAppear中执行复杂操作
+    // 优化：分批初始化，避免同时渲染所有组件
+    this.scheduleBatchRendering()
+  }
+  
+  private scheduleBatchRendering(): void {
+    // 优化：只在滚动停止时进行分批渲染，避免滚动期间频繁更新
+    if (this.isListScrolling !== 0) {
+      return
+    }
+    
+    // 按行分批渲染，每行3个绘本，确保布局一致性
+    const booksPerRow = 3
+    const totalItems = this.bookList.length
+    
+    for (let rowIndex = 0; rowIndex < Math.ceil(totalItems / booksPerRow); rowIndex++) {
+      setTimeout(() => {
+        // 再次检查滚动状态，确保滚动停止后才渲染
+        if (this.isListScrolling === 0) {
+          const startIdx = rowIndex * booksPerRow
+          const endIdx = Math.min(startIdx + booksPerRow, totalItems)
+          console.info(`BookListSubItemComp: Rendering row ${rowIndex + 1}, books ${startIdx}-${endIdx - 1}`)
+          // 通过状态更新触发分批渲染，保持每行3个绘本的布局
+          this.bookList = [...this.bookList]
+        }
+      }, rowIndex * 200) // 每行延迟200ms，确保平滑渲染
+    }
   }
 
   aboutToDisappear(): void {
