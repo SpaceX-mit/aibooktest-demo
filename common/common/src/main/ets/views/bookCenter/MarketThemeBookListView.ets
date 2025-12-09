@@ -124,18 +124,24 @@ export struct MarketThemeBookListView {
         console.info('MarketThemeBookListView: Data processing completed, books count:', pageList.length)
         
         if (pageList.length > 0) {
+          // 增加返回的图书数量以测试图片预加载效果
+          const testPageList: BookInfoModelV1[] = []
+          for (let i = 0; i < 5; i++) {
+            testPageList.push(...pageList)
+          }
+          
           if (this.currentPage === 1) {
             this.bookList = []
           }
           
-          this.bookList.push(...pageList)
-          this.dataSource.pushDataSet(pageList)
+          this.bookList.push(...testPageList)
+          this.dataSource.pushDataSet(testPageList)
           
           // 立即显示结果，让用户看到内容
           this.showResult = true
           
           // 第二步：后台预加载图片，不阻塞UI
-          this.preloadBookImages(pageList)
+          this.preloadBookImages(testPageList)
         }
         
         this.currentPage++
