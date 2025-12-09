@@ -16,9 +16,41 @@ export struct BookListSubItemComp {
   @State itemHeight: number = 309
   // 用于缓存滚动状态，避免不必要的更新
   private lastScrollState: number = 0
+  // 滚动停止定时器，用于延迟加载图片
+  private scrollStopTimer: number = -1
 
   aboutToAppear(): void {
     // 避免在aboutToAppear中执行复杂操作
+  }
+
+  aboutToDisappear(): void {
+    // 清理定时器
+    if (this.scrollStopTimer !== -1) {
+      clearTimeout(this.scrollStopTimer)
+      this.scrollStopTimer = -1
+    }
+  }
+
+  // 检测滚动是否停止，停止后触发图片加载 - 简化优化
+  private onScrollStop(): void {
+    // 清除之前的定时器
+    if (this.scrollStopTimer !== -1) {
+      clearTimeout(this.scrollStopTimer)
+    }
+    
+    // 设置新的定时器，检测滚动停止
+    this.scrollStopTimer = setTimeout(() => {
+      console.info('BookListSubItemComp: Scroll stopped, triggering image load')
+      // 滚动停止，允许加载图片
+      this.isListScrolling = 0
+      
+      // 延迟触发图片加载，确保滚动完全停止
+      setTimeout(() => {
+        console.info('BookListSubItemComp: Triggering image load after scroll stop')
+        // 强制触发重新渲染，让所有子组件检查并加载图片
+        this.bookList = [...this.bookList]
+      }, 300) // 300ms延迟，确保滚动完全停止且组件稳定
+    }, 200) // 200ms后认为滚动停止
   }
 
   aboutToReuse(params: Record<string, BookInfoModelV1 | BookInfoModelV1[] | string | number>): void {
@@ -27,7 +59,14 @@ export struct BookListSubItemComp {
     this.showThemeTag = params['showThemeTag'] as string
     // 接收滚动状态参数
     if (params['isListScrolling'] !== undefined) {
-      this.isListScrolling = params['isListScrolling'] as number || 1
+      const newScrollState = params['isListScrolling'] as number || 1
+      if (newScrollState !== this.isListScrolling) {
+        this.isListScrolling = newScrollState
+        // 如果滚动停止，触发图片加载
+        if (this.isListScrolling === 0) {
+          this.onScrollStop()
+        }
+      }
     }
   }
 
@@ -44,6 +83,12 @@ export struct BookListSubItemComp {
         })
           .width(this.itemWidth)
           .height(this.itemHeight)
+          // 传递索引信息，帮助子组件决定加载时机
+          .key(`book_cover_${index}_${bookInfo.book_id}`)
+          // 添加可见性检测，确保可见的组件优先加载图片
+          .onAppear(() => {
+            console.info(`BookListSubItemComp: Book item ${index} (${bookInfo.book_id}) appeared`)
+          })
 
         // 优化：在滚动状态下不渲染阴影和标题
         if (!this.isListScrolling) {

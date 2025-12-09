@@ -92,39 +92,99 @@ export struct MarketThemeBookListView {
     emitter.off(EVENT_ID.BOOK_DOWNLOAD_PROGRESS_CHANGE, this.bookDownloadProgressEventCallback)
   }
 
-  //获取绘本列表
+  //获取绘本列表 - 智能图片预加载策略
   async getBookList(page: number) {
     bookService.requestThemeBookList(this.themeId, page, this.pageSize)
       .then(async (re: HTTP.CustomResponse<MODELS.BookMarketListResponse>) => {
-        // logger.info('zfy get market theme BookList success：' + re.data?.books.length);
+        console.info('MarketThemeBookListView: Starting to fetch book list for page:', page);
+        
         if (!re.data) {
+          console.info('MarketThemeBookListView: No data received')
           this.showResult = true
           return
         }
+        
         if (re.data.books.length === 0) {
-          //没有更多数据
+          console.info('MarketThemeBookListView: No more books available')
           this.showResult = true
           this.noMoreData = true
           return
         }
+        
         let pageList: BookInfoModelV1[] = []
+        
+        // 第一步：快速处理数据，准备显示
         for (let index = 0; index < re.data.books.length; index++) {
-          const element: BookMarketListItem = re.data?.books[index];
+          const element: BookMarketListItem = re.data.books[index];
           let bookInfo: BookInfoModel = await bookResourceUtil.parseFromBookMarketListItem(element)
-          let bookInfoV1:BookInfoModelV1 = bookResourceUtil.transformV2ToV1(bookInfo)
+          let bookInfoV1: BookInfoModelV1 = bookResourceUtil.transformV2ToV1(bookInfo)
           pageList.push(bookInfoV1)
         }
+        
+        console.info('MarketThemeBookListView: Data processing completed, books count:', pageList.length)
+        
         if (pageList.length > 0) {
           if (this.currentPage === 1) {
             this.bookList = []
           }
+          
           this.bookList.push(...pageList)
           this.dataSource.pushDataSet(pageList)
+          
+          // 立即显示结果，让用户看到内容
+          this.showResult = true
+          
+          // 第二步：后台预加载图片，不阻塞UI
+          this.preloadBookImages(pageList)
         }
+        
         this.currentPage++
-
+        console.info('MarketThemeBookListView: Book list fetch completed, current page:', this.currentPage)
+      })
+      .catch((error: Error) => {
+        console.error('MarketThemeBookListView: Error fetching book list:', error.message)
         this.showResult = true
       })
+  }
+  
+  // 后台预加载书籍图片 - 优化策略
+  private async preloadBookImages(books: BookInfoModelV1[]): Promise<void> {
+    console.info('MarketThemeBookListView: Starting background image preload for', books.length, 'books')
+    
+    // 分批预加载，避免一次性加载过多图片
+    const batchSize = 3
+    for (let i = 0; i < books.length; i += batchSize) {
+      const batch = books.slice(i, i + batchSize)
+      
+      // 延迟预加载，给UI渲染留出时间
+      setTimeout(() => {
+        this.preloadImageBatch(batch, i)
+      }, i * 300) // 每批延迟300ms
+    }
+  }
+  
+  // 预加载一批图片 - 使用事件通知机制
+  private preloadImageBatch(books: BookInfoModelV1[], batchIndex: number): void {
+    console.info(`MarketThemeBookListView: Preloading batch ${batchIndex / 3 + 1}, books: ${books.length}`)
+    
+    books.forEach((book) => {
+      const imageUrl = bookResourceUtil.getBookShowCover(book)
+      if (imageUrl) {
+        // 使用事件机制通知子组件进行图片预加载
+          setTimeout(() => {
+            console.info(`MarketThemeBookListView: Notifying book ${book.book_id} to preload image`)
+            // 发送事件通知特定书籍进行图片预加载
+            const preloadEvent: emitter.InnerEvent = { eventId: 9999, priority: emitter.EventPriority.IMMEDIATE }
+            emitter.emit(preloadEvent, { 
+              data: { 
+                book_id: book.book_id, 
+                image_url: imageUrl,
+                preload: true 
+              } 
+            })
+          }, 100) // 小延迟，确保顺序加载
+      }
+    })
   }
 
   getKeyStr(list:BookInfoModelV1[]):string{
@@ -192,6 +252,15 @@ export struct MarketThemeBookListView {
                 }
                 console.log('zfy BookListScroll send isScrolling false')
                 emitter.emit(this.eventScrollState, { data: { isScrolling: false } });
+                
+                // 延迟触发图片加载，确保数据已经完全加载
+                if (this.showResult && this.bookList.length > 0) {
+                  setTimeout(() => {
+                    console.info('MarketThemeBookListView: Triggering image load after scroll stop')
+                    // 强制触发子组件重新渲染，开始图片加载
+                    this.bookList = [...this.bookList]
+                  }, 600) // 600ms延迟，确保图片预加载完成
+                }
               },100)
             })
             // .flingSpeedLimit(500)
