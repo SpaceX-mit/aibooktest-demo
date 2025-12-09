@@ -11,68 +11,91 @@ import { BookCoverCompV1 } from "./BookCoverCompV1"
 export struct BookListSubItemComp {
   @Prop bookList: BookInfoModelV1[]
   @Prop showThemeTag: string = ''
+  @State isListScrolling: number = 0
+  @State itemWidth: number = 285
+  @State itemHeight: number = 309
+  // 用于缓存滚动状态，避免不必要的更新
+  private lastScrollState: number = 0
 
   aboutToAppear(): void {
-
+    // 避免在aboutToAppear中执行复杂操作
   }
 
-  aboutToReuse(params: Record<string, ESObject>): void {
+  aboutToReuse(params: Record<string, BookInfoModelV1 | BookInfoModelV1[] | string | number>): void {
     const bookListNew = params['bookList'] as BookInfoModelV1[]
     this.bookList = bookListNew
-    // logger.info('zfy BookListSubItemComp aboutToReuse. '+bookListNew.map(obj=>obj.title))
     this.showThemeTag = params['showThemeTag'] as string
+    // 接收滚动状态参数
+    if (params['isListScrolling'] !== undefined) {
+      this.isListScrolling = params['isListScrolling'] as number || 1
+    }
   }
 
+  // 优化的构建器函数，避免每次渲染都创建新函数
   @Builder
-  bookItemComp(bookInfo: BookInfoModelV1) {
-    Column() {
-      BookCoverCompV1({ bookInfoV1: bookInfo, showThemeTag: this.showThemeTag })
-        .width(285)
-        .height(309)
+  bookItemComp(bookInfo: BookInfoModelV1, index: number): void {
+    // 优化：在滚动时简化UI，减少渲染成本
+    if (!this.isListScrolling || index < 3) {
+      Column() {
+        BookCoverCompV1({ 
+          bookInfoV1: bookInfo, 
+          showThemeTag: this.showThemeTag,
+          isListScrolling: this.isListScrolling
+        })
+          .width(this.itemWidth)
+          .height(this.itemHeight)
 
-      Image($r('app.media.icon_book_bottom_shadow'))
-        .width(285)
-        .height(23)
-        .objectFit(ImageFit.Contain)
+        // 优化：在滚动状态下不渲染阴影和标题
+        if (!this.isListScrolling) {
+          Image($r('app.media.icon_book_bottom_shadow'))
+            .width(this.itemWidth)
+            .height(23)
+            .objectFit(ImageFit.Contain)
+            .syncLoad(false)
 
-      Row() {
-        Text(bookInfo.title || bookInfo.book_id)
+          Row() {
+            Text(bookInfo.title || bookInfo.book_id)
+              .width(280)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .fontSize(18)
+              .fontFamily(FONT_NAME)
+              .fontColor('#004A3D')
+              .fontWeight(FontWeight.Bold)
+              .padding({ left: 5, right: 5 })
+              .textAlign(TextAlign.Center)
+              .lineSpacing(LengthMetrics.vp(2))
+          }
           .width(280)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .fontSize(18)
-          .fontFamily(FONT_NAME)
-          .fontColor('#004A3D')
-          .fontWeight(FontWeight.Bold)
-          .padding({ left: 5, right: 5 })
-          .textAlign(TextAlign.Center)
-          .lineSpacing(LengthMetrics.vp(2))
+          .height(50)
+          .backgroundImage($r('app.media.icon_local_book_title_bg'))
+          .backgroundImageSize({ width: '100%', height: '100%' })
+          .margin({ top: 17 })
+          .justifyContent(FlexAlign.Center)
+        }
       }
-      .width(280)
-      .height(50)
-      .backgroundImage($r('app.media.icon_local_book_title_bg'))
-      .backgroundImageSize(ImageSize.FILL)
-      .margin({ top: 17 })
-      .justifyContent(FlexAlign.Center)
+      .width(this.itemWidth)
+      .height(!this.isListScrolling ? 408 : this.itemHeight)
     }
-    .width(285)
-    .height(408)
   }
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
-      Image($r('app.media.icon_book_category_bottom_bg'))
-        .height(124)
-        .width(FULL_SCREEN)
-        .objectFit(ImageFit.Fill)
+      // 优化：在滚动状态下不渲染背景
+      if (!this.isListScrolling) {
+        Image($r('app.media.icon_book_category_bottom_bg'))
+          .height(124)
+          .width(FULL_SCREEN)
+          .objectFit(ImageFit.Cover)
+      }
 
       Row({ space: 65 }) {
         ForEach(this.bookList, (item: BookInfoModelV1, index) => {
-          this.bookItemComp(item)
-        })
+          this.bookItemComp(item, index)
+        }, (item: BookInfoModelV1) => item.book_id) // 添加唯一的key提高渲染性能
       }
       .width(FULL_SCREEN)
-      .height(408)
+      .height(!this.isListScrolling ? 408 : this.itemHeight)
       .padding({ left: 70 })
       .justifyContent(FlexAlign.Start)
     }
